@@ -5,11 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Loader2, CheckCircle2, AlertTriangle, Clock } from 'lucide-react';
 
-export default function OrderForm({ onSubmit, isSubmitting, isSuccess }) {
+export default function OrderForm({ onSubmit, isSubmitting, isSuccess, defaultEmail = '' }) {
   const [form, setForm] = useState({
     customer_name: '',
     customer_phone: '',
-    customer_email: '',
+    customer_email: defaultEmail,
     pickup_date: '',
     pickup_time: '',
     notes: '',

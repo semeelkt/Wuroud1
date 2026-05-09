@@ -1,0 +1,15 @@
+{
+  "name": "wuroud-dev-server",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "body-parser": "^1.20.2",
+    "nodemon": "^2.0.22"
+  }
+}

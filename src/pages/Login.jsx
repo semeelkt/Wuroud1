@@ -1,12 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2, LogIn, UserPlus } from 'lucide-react';
-import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 
 export default function Login({ initialMode = 'signin' }) {
   const navigate = useNavigate();
-  const { checkUserAuth } = useAuth();
+  const { checkUserAuth, signIn, signUp } = useAuth();
   const [mode, setMode] = useState(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,20 +21,13 @@ export default function Login({ initialMode = 'signin' }) {
 
     try {
       if (mode === 'signup') {
-        const result = await base44.auth.register({ email, password });
-        if (result?.access_token) {
-          await base44.auth.loginViaEmailPassword(email, password);
-          await checkUserAuth();
-          navigate('/');
-          return;
-        }
-
-        setSuccess('Account created. Please sign in with your new email and password.');
-        setMode('signin');
+        await signUp(email, password);
+        await checkUserAuth();
+        navigate('/');
         return;
       }
 
-      await base44.auth.loginViaEmailPassword(email, password);
+      await signIn(email, password);
       await checkUserAuth();
       navigate('/');
     } catch (loginError) {

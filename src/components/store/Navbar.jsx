@@ -23,7 +23,7 @@ export default function Navbar() {
   const { user, logout } = useAuth();
 
   const handleLogin = () => {
-    window.location.href = '/login';
+    window.location.hash = '/login';
   };
 
   const handleLogout = () => logout(true);

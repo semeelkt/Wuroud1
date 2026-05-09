@@ -1,7 +1,10 @@
+// @ts-nocheck
+
 import React, { useState } from 'react';
 import { base44 } from '@/api/base44Client';
-import { useQuery, useMutation } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '@/lib/AuthContext';
 import Navbar from '@/components/store/Navbar';
 import Footer from '@/components/store/Footer';
 import SizeColorPicker from '@/components/store/SizeColorPicker';
@@ -9,11 +12,14 @@ import OrderForm from '@/components/store/OrderForm';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { appParams } from '@/lib/app-params';
 
 const categoryLabels = { gents: 'Gents', ladies: 'Ladies', girls: 'Girls', boys: 'Boys' };
 
 export default function ProductDetail() {
-  const productId = window.location.pathname.split('/product/')[1];
+  const { id: productId } = useParams();
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
 
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
@@ -23,6 +29,18 @@ export default function ProductDetail() {
   const { data: product, isLoading } = useQuery({
     queryKey: ['product', productId],
     queryFn: async () => {
+      if (appParams.localApiBaseUrl) {
+        try {
+          const res = await fetch(`${appParams.localApiBaseUrl}/products/${productId}`);
+          if (res.ok) {
+            return await res.json();
+          }
+        } catch (e) {
+          // ignore and fallback
+        }
+      }
+
+      // Fallback to Base44 SDK
       const products = await base44.entities.Product.filter({ id: productId });
       return products[0];
     },
@@ -30,10 +48,31 @@ export default function ProductDetail() {
   });
 
   const orderMutation = useMutation({
-    mutationFn: (orderData) => base44.entities.PreOrder.create(orderData),
+    mutationFn: async (orderData) => {
+      if (appParams.localApiBaseUrl) {
+        try {
+          const res = await fetch(`${appParams.localApiBaseUrl}/orders`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...orderData, email: orderData.customer_email })
+          });
+          if (res.ok) return await res.json();
+        } catch (e) {
+          // ignore and fallback
+        }
+      }
+      // Fallback to Base44 SDK
+      return await base44.entities.PreOrder.create(orderData);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['my-orders'], refetchType: 'active' });
+    },
   });
 
   const handleOrder = (formData) => {
+    const accountEmail = user?.email || '';
+    const customerEmail = formData.customer_email || accountEmail;
+
     orderMutation.mutate({
       product_id: product.id,
       product_name: product.name,
@@ -43,7 +82,8 @@ export default function ProductDetail() {
       selected_color: selectedColor,
       customer_name: formData.customer_name,
       customer_phone: formData.customer_phone,
-      customer_email: formData.customer_email,
+      customer_email: customerEmail,
+      created_by: accountEmail,
       pickup_date: formData.pickup_date,
       pickup_time: formData.pickup_time,
       notes: formData.notes,
@@ -221,6 +261,7 @@ export default function ProductDetail() {
                   </p>
                 </div>
                 <OrderForm
+                  defaultEmail={user?.email || ''}
                   onSubmit={handleOrder}
                   isSubmitting={orderMutation.isPending}
                   isSuccess={orderMutation.isSuccess}

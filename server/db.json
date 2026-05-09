@@ -1,0 +1,11 @@
+{
+  "users": [
+    {
+      "email": "mrflux3602@gmail.com",
+      "password": "3602mskt",
+      "isAdmin": true
+    }
+  ],
+  "orders": [],
+  "products": []
+}

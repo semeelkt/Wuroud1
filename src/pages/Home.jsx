@@ -8,6 +8,7 @@ import ProductCard from '@/components/store/ProductCard';
 import Footer from '@/components/store/Footer';
 import { Loader2, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { appParams } from '@/lib/app-params';
 
 export default function Home() {
   const [searchParams] = useSearchParams();
@@ -16,9 +17,22 @@ export default function Home() {
 
   const { data: products, isLoading } = useQuery({
     queryKey: ['products', category],
-    queryFn: () => category
-      ? base44.entities.Product.filter({ category, is_active: true })
-      : base44.entities.Product.filter({ is_active: true }),
+    queryFn: async () => {
+      if (appParams.localApiBaseUrl) {
+        try {
+          const res = await fetch(`${appParams.localApiBaseUrl}/products`);
+          if (res.ok) {
+            const list = await res.json();
+            return category ? list.filter(p => p.category === category && p.is_active) : list.filter(p => p.is_active);
+          }
+        } catch (e) {
+          // ignore and fallback
+        }
+      }
+      return category
+        ? base44.entities.Product.filter({ category, is_active: true })
+        : base44.entities.Product.filter({ is_active: true });
+    },
     initialData: [],
   });
 

@@ -1,8 +1,9 @@
 // @ts-nocheck
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
+import { useAuth } from '@/lib/AuthContext';
 import Navbar from '@/components/store/Navbar';
 import Footer from '@/components/store/Footer';
 import { Card, CardContent } from '@/components/ui/card';
@@ -18,23 +19,32 @@ const statusConfig = {
 };
 
 export default function MyOrders() {
-  const [user, setUser] = useState(null);
-  const [authChecked, setAuthChecked] = useState(false);
+  const { user, isLoadingAuth } = useAuth();
 
-  useEffect(() => {
-    base44.auth.me()
-      .then(u => { setUser(u); setAuthChecked(true); })
-      .catch(() => { setAuthChecked(true); });
-  }, []);
-
-  const { data: orders, isLoading } = useQuery({
+  const { data: orders, isLoading, refetch } = useQuery({
     queryKey: ['my-orders', user?.email],
-    queryFn: () => base44.entities.PreOrder.filter({ created_by: user.email }, '-created_date'),
+    queryFn: async () => {
+      const allOrders = await base44.entities.PreOrder.list('-created_date');
+      return allOrders.filter((order) => {
+        const createdByEmail = typeof order.created_by === 'string'
+          ? order.created_by
+          : order.created_by?.email;
+        return createdByEmail === user.email || order.customer_email === user.email;
+      });
+    },
     enabled: !!user,
     initialData: [],
+    staleTime: 0,
+    refetchOnMount: true,
   });
 
-  if (!authChecked) {
+  useEffect(() => {
+    if (user?.email) {
+      refetch();
+    }
+  }, [user?.email, refetch]);
+
+  if (isLoadingAuth) {
     return (
       <div className="min-h-screen bg-background">
         <Navbar />
@@ -52,7 +62,7 @@ export default function MyOrders() {
           <h2 className="text-2xl font-bold text-foreground mb-2">Login to view your orders</h2>
           <p className="text-muted-foreground mb-6">Sign in to track your pre-order history.</p>
           <button
-            onClick={() => window.location.href = '/login'}
+            onClick={() => window.location.hash = '/login'}
             className="px-6 py-3 rounded-xl bg-accent text-accent-foreground font-semibold hover:bg-accent/90 transition-colors"
           >
             Login / Sign Up

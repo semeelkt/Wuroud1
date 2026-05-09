@@ -58,9 +58,15 @@ export const AuthProvider = ({ children }) => {
         if (appParams.token) {
           await checkUserAuth();
         } else {
-          setIsLoadingAuth(false);
-          setIsAuthenticated(false);
-          setAuthChecked(true);
+          // Also support local auth (no Base44) by checking local storage token
+          const localToken = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem('local_auth_token') : null;
+          if (localToken) {
+            await checkUserAuth();
+          } else {
+            setIsLoadingAuth(false);
+            setIsAuthenticated(false);
+            setAuthChecked(true);
+          }
         }
         setIsLoadingPublicSettings(false);
       } catch (appError) {
@@ -69,22 +75,12 @@ export const AuthProvider = ({ children }) => {
         // Handle app-level errors
         if (appError.status === 403 && appError.data?.extra_data?.reason) {
           const reason = appError.data.extra_data.reason;
-          if (reason === 'auth_required') {
-            setAuthError({
-              type: 'auth_required',
-              message: 'Authentication required'
-            });
-          } else if (reason === 'user_not_registered') {
-            setAuthError({
-              type: 'user_not_registered',
-              message: 'User not registered for this app'
-            });
-          } else {
-            setAuthError({
-              type: reason,
-              message: appError.message
-            });
-          }
+          setAuthError({
+            type: 'auth_required',
+            message: reason === 'user_not_registered'
+              ? 'Please sign in or create an account to continue.'
+              : 'Authentication required'
+          });
         } else {
           setAuthError({
             type: 'unknown',
@@ -107,22 +103,39 @@ export const AuthProvider = ({ children }) => {
 
   const checkUserAuth = async () => {
     try {
-      if (!appParams.isConfigured) {
-        setUser(null);
-        setIsAuthenticated(false);
+      // Support local auth when Base44 isn't used or when a local token exists
+      setIsLoadingAuth(true);
+      try {
+        const localToken = (typeof window !== 'undefined' && window.localStorage) ? window.localStorage.getItem('local_auth_token') : null;
+        if (localToken) {
+          const storedUser = JSON.parse(window.localStorage.getItem('local_current_user') || 'null');
+          if (storedUser) {
+            setUser(storedUser);
+            setIsAuthenticated(true);
+            setAuthError(null);
+            setIsLoadingAuth(false);
+            setAuthChecked(true);
+            return;
+          }
+        }
+
+        if (!appParams.isConfigured) {
+          setUser(null);
+          setIsAuthenticated(false);
+          setIsLoadingAuth(false);
+          setAuthChecked(true);
+          return;
+        }
+
+        const currentUser = await base44.auth.me();
+        setUser(currentUser);
+        setIsAuthenticated(true);
+        setAuthError(null);
         setIsLoadingAuth(false);
         setAuthChecked(true);
-        return;
+      } catch (err) {
+        throw err;
       }
-
-      // Now check if the user is authenticated
-      setIsLoadingAuth(true);
-      const currentUser = await base44.auth.me();
-      setUser(currentUser);
-      setIsAuthenticated(true);
-      setAuthError(null);
-      setIsLoadingAuth(false);
-      setAuthChecked(true);
     } catch (error) {
       console.error('User auth check failed:', error);
       setIsLoadingAuth(false);
@@ -139,26 +152,142 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  // Local auth helpers (client-side only)
+  const _getLocalUsers = () => {
+    if (typeof window === 'undefined' || !window.localStorage) return [];
+    const raw = window.localStorage.getItem('local_users');
+    if (!raw) return [];
+    try { return JSON.parse(raw); } catch { return []; }
+  };
+
+  const _saveLocalUsers = (users) => {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    window.localStorage.setItem('local_users', JSON.stringify(users));
+  };
+
+  // Ensure admin user exists
+  const _ensureAdminUser = () => {
+    const users = _getLocalUsers();
+    const adminEmail = 'mrflux3602@gmail.com';
+    const admin = users.find(u => u.email === adminEmail);
+    if (!admin) {
+      users.push({ email: adminEmail, password: '3602mskt', isAdmin: true });
+      _saveLocalUsers(users);
+    }
+  };
+
+  const signUpLocal = async (email, password) => {
+    // Try server first (persistent storage)
+    if (appParams.localApiBaseUrl) {
+      try {
+        const res = await fetch(`${appParams.localApiBaseUrl}/auth/signup`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const err = new Error(data.message || 'Unable to sign up');
+          err.status = res.status;
+          throw err;
+        }
+        const loginRes = await fetch(`${appParams.localApiBaseUrl}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        const loginData = await loginRes.json();
+        window.localStorage.setItem('local_auth_token', loginData.token || 'local');
+        window.localStorage.setItem('local_current_user', JSON.stringify({ email: loginData.email, isAdmin: loginData.isAdmin }));
+        setUser({ email: loginData.email, isAdmin: loginData.isAdmin });
+        setIsAuthenticated(true);
+        return { ok: true };
+      } catch (err) {
+        // fallback to pure local storage
+      }
+    }
+
+    _ensureAdminUser();
+    const users = _getLocalUsers();
+    if (users.find(u => u.email === email)) {
+      const e = new Error('Email already registered');
+      e.status = 400;
+      throw e;
+    }
+    const newUser = { email, password, isAdmin: false };
+    users.push(newUser);
+    _saveLocalUsers(users);
+    window.localStorage.setItem('local_auth_token', 'local_token_' + Date.now());
+    window.localStorage.setItem('local_current_user', JSON.stringify({ email, isAdmin: false }));
+    setUser({ email, isAdmin: false });
+    setIsAuthenticated(true);
+    return { ok: true };
+  };
+
+  const signInLocal = async (email, password) => {
+    // Try server first
+    if (appParams.localApiBaseUrl) {
+      try {
+        const res = await fetch(`${appParams.localApiBaseUrl}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, password })
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => ({}));
+          const err = new Error(data.message || 'Invalid email or password');
+          err.status = res.status;
+          throw err;
+        }
+        const data = await res.json();
+        window.localStorage.setItem('local_auth_token', data.token || 'local');
+        window.localStorage.setItem('local_current_user', JSON.stringify({ email: data.email, isAdmin: data.isAdmin }));
+        setUser({ email: data.email, isAdmin: data.isAdmin });
+        setIsAuthenticated(true);
+        return { ok: true };
+      } catch (err) {
+        // fallback to local storage
+      }
+    }
+
+    _ensureAdminUser();
+    const users = _getLocalUsers();
+    const found = users.find(u => u.email === email && u.password === password);
+    if (!found) {
+      const e = new Error('Invalid email or password');
+      e.status = 400;
+      throw e;
+    }
+    window.localStorage.setItem('local_auth_token', 'local_token_' + Date.now());
+    window.localStorage.setItem('local_current_user', JSON.stringify({ email: found.email, isAdmin: !!found.isAdmin }));
+    setUser({ email: found.email, isAdmin: !!found.isAdmin });
+    setIsAuthenticated(true);
+    return { ok: true };
+  };
+
   const logout = (shouldRedirect = true) => {
     setUser(null);
     setIsAuthenticated(false);
+    if (typeof window !== 'undefined' && window.localStorage) {
+      // Clear local auth tokens (local fallback)
+      window.localStorage.removeItem('local_auth_token');
+      window.localStorage.removeItem('local_current_user');
+      // Also clear any Base44 tokens if present
+      window.localStorage.removeItem('base44_access_token');
+      window.localStorage.removeItem('token');
+    }
 
     if (!appParams.isConfigured) {
-      if (typeof window !== 'undefined' && window.localStorage) {
-        window.localStorage.removeItem('base44_access_token');
-        window.localStorage.removeItem('token');
-      }
       if (shouldRedirect) {
-        window.location.href = '/';
+        window.location.hash = '/';
       }
       return;
     }
-    
+
+    // If Base44 is configured, use SDK logout which handles redirect and cleanup
     if (shouldRedirect) {
-      // Use the SDK's logout method which handles token cleanup and redirect
       base44.auth.logout(window.location.href);
     } else {
-      // Just remove the token without redirect
       base44.auth.logout();
     }
   };
@@ -166,7 +295,7 @@ export const AuthProvider = ({ children }) => {
   const navigateToLogin = () => {
     if (!appParams.isConfigured || !appParams.appBaseUrl) {
       if (typeof window !== 'undefined') {
-        window.location.href = '/login';
+        window.location.hash = '/login';
       }
       return;
     }
@@ -187,7 +316,10 @@ export const AuthProvider = ({ children }) => {
       logout,
       navigateToLogin,
       checkUserAuth,
-      checkAppState
+      checkAppState,
+      // local auth methods
+      signIn: signInLocal,
+      signUp: signUpLocal
     }}>
       {children}
     </AuthContext.Provider>
