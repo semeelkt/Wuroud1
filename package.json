@@ -11,7 +11,10 @@
     "lint": "eslint . --quiet",
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "db:apply-schema": "psql \"$SUPABASE_DB_URL\" -f supabase/schema.sql",
+    "db:seed": "psql \"$SUPABASE_DB_URL\" -f supabase/seed.sql",
+    "supabase:push": "supabase db push"
   },
   "dependencies": {
     "@base44/sdk": "^0.8.27",
