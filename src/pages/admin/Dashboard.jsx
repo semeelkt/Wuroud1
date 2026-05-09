@@ -1,19 +1,19 @@
 import React from 'react';
-import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Package, ShoppingCart, Clock, CheckCircle2 } from 'lucide-react';
+import { storeApi } from '@/api/storeApi';
 
 export default function Dashboard() {
   const { data: products } = useQuery({
     queryKey: ['admin-products'],
-    queryFn: () => base44.entities.Product.list(),
+    queryFn: () => storeApi.listProducts(),
     initialData: [],
   });
 
   const { data: orders } = useQuery({
     queryKey: ['admin-orders'],
-    queryFn: () => base44.entities.PreOrder.list('-created_date'),
+    queryFn: () => storeApi.listOrders(),
     initialData: [],
   });
 

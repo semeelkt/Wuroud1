@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -7,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Plus, Pencil, Trash2, Loader2, Search } from 'lucide-react';
 import ProductFormDialog from '@/components/admin/ProductFormDialog';
+import { storeApi } from '@/api/storeApi';
 
 const categoryLabels = { gents: 'Gents', ladies: 'Ladies', girls: 'Girls', boys: 'Boys' };
 
@@ -18,22 +18,22 @@ export default function Products() {
 
   const { data: products, isLoading } = useQuery({
     queryKey: ['admin-products'],
-    queryFn: () => base44.entities.Product.list('-created_date'),
+    queryFn: () => storeApi.listProducts(),
     initialData: [],
   });
 
   const handleSave = async (data, id) => {
     if (id) {
-      await base44.entities.Product.update(id, data);
+      await storeApi.updateProduct(id, data);
     } else {
-      await base44.entities.Product.create(data);
+      await storeApi.createProduct(data);
     }
     queryClient.invalidateQueries({ queryKey: ['admin-products'] });
   };
 
   const handleDelete = async (id) => {
     if (!confirm('Delete this product?')) return;
-    await base44.entities.Product.delete(id);
+    await storeApi.deleteProduct(id);
     queryClient.invalidateQueries({ queryKey: ['admin-products'] });
   };
 

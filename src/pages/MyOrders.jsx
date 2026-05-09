@@ -1,7 +1,6 @@
 // @ts-nocheck
 
 import React, { useEffect } from 'react';
-import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '@/lib/AuthContext';
 import Navbar from '@/components/store/Navbar';
@@ -10,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Loader2, Package, ArrowLeft, Calendar, Clock, CheckCircle2, XCircle, AlertCircle, Hourglass } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
+import { storeApi } from '@/api/storeApi';
 
 const statusConfig = {
   pending: { label: 'Pending Confirmation', color: 'bg-yellow-100 text-yellow-700', icon: Hourglass },
@@ -23,15 +23,7 @@ export default function MyOrders() {
 
   const { data: orders, isLoading, refetch } = useQuery({
     queryKey: ['my-orders', user?.email],
-    queryFn: async () => {
-      const allOrders = await base44.entities.PreOrder.list('-created_date');
-      return allOrders.filter((order) => {
-        const createdByEmail = typeof order.created_by === 'string'
-          ? order.created_by
-          : order.created_by?.email;
-        return createdByEmail === user.email || order.customer_email === user.email;
-      });
-    },
+    queryFn: () => storeApi.getOrdersByEmail(user.email),
     enabled: !!user,
     initialData: [],
     staleTime: 0,

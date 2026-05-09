@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import Navbar from '@/components/store/Navbar';
@@ -8,7 +7,7 @@ import ProductCard from '@/components/store/ProductCard';
 import Footer from '@/components/store/Footer';
 import { Loader2, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { appParams } from '@/lib/app-params';
+import { storeApi } from '@/api/storeApi';
 
 export default function Home() {
   const [searchParams] = useSearchParams();
@@ -18,20 +17,8 @@ export default function Home() {
   const { data: products, isLoading } = useQuery({
     queryKey: ['products', category],
     queryFn: async () => {
-      if (appParams.localApiBaseUrl) {
-        try {
-          const res = await fetch(`${appParams.localApiBaseUrl}/products`);
-          if (res.ok) {
-            const list = await res.json();
-            return category ? list.filter(p => p.category === category && p.is_active) : list.filter(p => p.is_active);
-          }
-        } catch (e) {
-          // ignore and fallback
-        }
-      }
-      return category
-        ? base44.entities.Product.filter({ category, is_active: true })
-        : base44.entities.Product.filter({ is_active: true });
+      const list = await storeApi.listProducts();
+      return category ? list.filter(p => p.category === category && p.is_active) : list.filter(p => p.is_active);
     },
     initialData: [],
   });

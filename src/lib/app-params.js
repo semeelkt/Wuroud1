@@ -45,6 +45,8 @@ const getAppParams = () => {
 	const apiKey = getAppParamValue("api_key", { defaultValue: import.meta.env.VITE_BASE44_API_KEY });
 	const appBaseUrl = getAppParamValue("app_base_url", { defaultValue: import.meta.env.VITE_BASE44_APP_BASE_URL });
 	const localApiBaseUrl = getAppParamValue("local_api_base_url", { defaultValue: import.meta.env.VITE_LOCAL_API_BASE_URL });
+	const supabaseUrl = getAppParamValue("supabase_url", { defaultValue: import.meta.env.VITE_SUPABASE_URL });
+	const supabaseAnonKey = getAppParamValue("supabase_anon_key", { defaultValue: import.meta.env.VITE_SUPABASE_ANON_KEY });
 	return {
 		appId,
 		apiKey,
@@ -53,6 +55,8 @@ const getAppParams = () => {
 		functionsVersion: getAppParamValue("functions_version", { defaultValue: import.meta.env.VITE_BASE44_FUNCTIONS_VERSION }),
 		appBaseUrl,
 		localApiBaseUrl,
+		supabaseUrl,
+		supabaseAnonKey,
 		isConfigured: Boolean(appId && apiKey),
 	}
 }

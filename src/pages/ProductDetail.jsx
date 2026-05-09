@@ -1,7 +1,6 @@
 // @ts-nocheck
 
 import React, { useState } from 'react';
-import { base44 } from '@/api/base44Client';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
@@ -12,7 +11,7 @@ import OrderForm from '@/components/store/OrderForm';
 import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Loader2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { appParams } from '@/lib/app-params';
+import { storeApi } from '@/api/storeApi';
 
 const categoryLabels = { gents: 'Gents', ladies: 'Ladies', girls: 'Girls', boys: 'Boys' };
 
@@ -28,42 +27,12 @@ export default function ProductDetail() {
 
   const { data: product, isLoading } = useQuery({
     queryKey: ['product', productId],
-    queryFn: async () => {
-      if (appParams.localApiBaseUrl) {
-        try {
-          const res = await fetch(`${appParams.localApiBaseUrl}/products/${productId}`);
-          if (res.ok) {
-            return await res.json();
-          }
-        } catch (e) {
-          // ignore and fallback
-        }
-      }
-
-      // Fallback to Base44 SDK
-      const products = await base44.entities.Product.filter({ id: productId });
-      return products[0];
-    },
+    queryFn: () => storeApi.getProduct(productId),
     enabled: !!productId,
   });
 
   const orderMutation = useMutation({
-    mutationFn: async (orderData) => {
-      if (appParams.localApiBaseUrl) {
-        try {
-          const res = await fetch(`${appParams.localApiBaseUrl}/orders`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ...orderData, email: orderData.customer_email })
-          });
-          if (res.ok) return await res.json();
-        } catch (e) {
-          // ignore and fallback
-        }
-      }
-      // Fallback to Base44 SDK
-      return await base44.entities.PreOrder.create(orderData);
-    },
+    mutationFn: async (orderData) => storeApi.createOrder({ ...orderData, email: orderData.customer_email }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['my-orders'], refetchType: 'active' });
     },

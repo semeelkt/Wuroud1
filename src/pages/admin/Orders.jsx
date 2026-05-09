@@ -1,10 +1,10 @@
 import React from 'react';
-import { base44 } from '@/api/base44Client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Loader2, Phone, Mail, Calendar, Clock, MessageSquare, CheckCircle2, XCircle } from 'lucide-react';
 import { format } from 'date-fns';
+import { storeApi } from '@/api/storeApi';
 
 const statusStyles = {
   pending: 'bg-yellow-100 text-yellow-700',
@@ -18,13 +18,13 @@ export default function Orders() {
 
   const { data: orders, isLoading } = useQuery({
     queryKey: ['admin-orders'],
-    queryFn: () => base44.entities.PreOrder.list('-created_date'),
+    queryFn: () => storeApi.listOrders(),
     initialData: [],
   });
 
   const { data: products } = useQuery({
     queryKey: ['admin-products'],
-    queryFn: () => base44.entities.Product.list(),
+    queryFn: () => storeApi.listProducts(),
     initialData: [],
   });
 
@@ -37,7 +37,7 @@ export default function Orders() {
   };
 
   const updateStatus = async (orderId, status) => {
-    await base44.entities.PreOrder.update(orderId, { status });
+    await storeApi.updateOrder(orderId, { status });
     queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
   };
 
