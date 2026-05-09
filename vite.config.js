@@ -10,11 +10,6 @@ export default defineConfig({
     port: 5500,
     strictPort: true,
   },
-  preview: {
-    host: true,
-    port: 5500,
-    strictPort: true,
-  },
   plugins: [
     base44({
       // Support for legacy code that imports the base44 SDK with @/integrations, @/entities, etc.
